@@ -1,0 +1,22 @@
+{
+  "source_repository": "https://github.com/rmems/hybrid-fusion",
+  "source_revision": "be62d9b1b890a30b581fe6eb6d5e08d4524f0453",
+  "source_test": "smoke/cortex-neuromod/tests/ann_snn_ann_round_trip.rs",
+  "source_fixture": "smoke/cortex-neuromod/tests/fixtures/ann_snn_ann_round_trip.json",
+  "dependencies": {
+    "cortex-hybrid": "0.2.0",
+    "neuromod": "0.7.0",
+    "axon-encoder": "0.6.0"
+  },
+  "encoder": {
+    "name": "EmbeddingRateEncoder",
+    "version_difference": "None: the Rust reference and Python binding both use axon-encoder 0.6.0. This version owns persistent membrane state and performs no construction-time min-max normalization; pre-0.5 forward-state and normalization behavior is not reproduced.",
+    "threshold": 0.4
+  },
+  "comparison": {
+    "float_relative_tolerance": 1e-6,
+    "float_absolute_tolerance": 1e-6,
+    "spike_indices": "exact",
+    "divergence_reporting": "first divergent tick and field"
+  }
+}

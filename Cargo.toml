@@ -2,7 +2,7 @@
 name = "limen-torch"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88.0"
+rust-version = "1.99.0"
 license = "MIT OR Apache-2.0"
 description = "Python bindings for Limen-Neural Rust spiking-neural-network crates"
 repository = "https://github.com/Limen-Neural/limen-torch"
@@ -21,3 +21,6 @@ extension-module = ["pyo3/extension-module"]
 [dependencies]
 # Exact pin: bump must go through Cargo.lock and the CI wheel smoke test.
 pyo3 = { version = "=0.30.1", features = ["abi3-py310"] }
+cortex-hybrid = { version = "=0.2.0", features = ["neuromod", "axon-encoder"] }
+axon-encoder = "=0.6.0"
+neuromod = "=0.7.0"
