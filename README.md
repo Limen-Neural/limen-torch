@@ -8,16 +8,16 @@ PyTorch integration for Limen-Neural Rust crates, with reproducible spiking neur
 
 | Component | Version |
 | --- | --- |
-| CPython | 3.10-3.15 (`abi3-py310` stable-ABI wheel: one wheel covers all 3.10+) |
+| CPython | 3.10-3.15, GIL-enabled (`abi3-py310` stable-ABI wheel: one `cp310-abi3` wheel covers all; free-threaded 3.14t/3.15t builds need a separate wheel and are not covered) |
 | Rust | 1.88.0+ (edition 2024); dev and CI toolchain pinned to 1.101.0 in `rust-toolchain.toml` |
 | PyO3 | `=0.30.1` |
-| maturin | `1.17.3` (build backend declared as `maturin>=1.17.3,<2.0`) |
+| maturin | `1.17.3` (pinned in the `pyproject.toml` build-system requirement and in CI) |
 | CUDA | not required (CPU-only wheel) |
 
 ## Rust dependency pins
 
 - `pyo3 = "=0.30.1"` with `features = ["abi3-py310"]` in `Cargo.toml`. PyO3 is the only direct Rust dependency until the upstream crate bindings land; each binding issue pins its upstream crate (`neuromod`, `axon-encoder`) here as well.
-- The `extension-module` Cargo feature is enabled only by the maturin wheel build (`[tool.maturin] features = ["extension-module"]`); it leaves libpython unlinked so the wheel resolves Python symbols from the host interpreter.
+- The `extension-module` Cargo feature is opt-in: plain Cargo defaults omit it, while maturin builds and `maturin develop` (`[tool.maturin] features = ["extension-module"]`) and the CI Clippy command enable it. It leaves libpython unlinked so the wheel resolves Python symbols from the host interpreter.
 - All transitive Rust crates are locked in `Cargo.lock`. CI and the commands below use `--locked`, so a dependency bump requires updating `Cargo.lock`.
 
 ## Build a release wheel
@@ -34,7 +34,8 @@ This produces a wheel such as `dist/limen_torch-0.1.0-cp310-abi3-manylinux_2_34_
 ## Install and test in a fresh environment outside the source tree
 
 ```bash
-venv="$(mktemp -d)/limen-torch-venv"
+venv="/tmp/limen-torch-venv"
+rm -rf "$venv"
 python -m venv "$venv"
 "$venv/bin/python" -m pip install dist/limen_torch-*.whl pytest
 
@@ -48,6 +49,7 @@ cp -R tests "$smoke/tests"
 ## Import and call the native function
 
 ```bash
+venv="/tmp/limen-torch-venv"
 "$venv/bin/python" -c 'import limen_torch; print(limen_torch.__version__); print(limen_torch.version(detailed=True))'
 # 0.1.0
 # limen_torch 0.1.0 (CPython abi3 >= 3.10, CPU-only, x86_64)
@@ -75,7 +77,8 @@ cargo clippy --locked --all-targets --features extension-module -- -D warnings
 `.github/workflows/ci.yml` runs on pushes and pull requests:
 
 - **Rust lint**: `cargo fmt --check` and `cargo clippy -D warnings` on the pinned toolchain.
-- **Wheel smoke** (Python 3.10 and 3.15): builds the release wheel with `--locked`, installs it into a fresh venv under `$RUNNER_TEMP` outside the checkout, copies `tests/` to another temp directory, and runs the smoke tests there with no CUDA and no PyTorch installed.
+- **Release wheel build**: builds one release wheel with `--locked` and checks it has the expected `cp310-abi3` name before uploading it as a workflow artifact.
+- **Wheel smoke** (Python 3.10 and 3.15): downloads that same wheel artifact, installs it into a fresh venv under `$RUNNER_TEMP` outside the checkout, copies `tests/` to another temp directory, and runs the smoke tests there with no CUDA and no PyTorch installed.
 
 ## Package publication
 
