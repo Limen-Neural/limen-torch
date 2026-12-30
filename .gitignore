@@ -1,0 +1,8 @@
+/target/
+/dist/
+/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+python/limen_torch/*.so
+python/limen_torch/*.pyd

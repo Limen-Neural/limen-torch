@@ -1,0 +1,32 @@
+[build-system]
+requires = ["maturin==1.17.3"]
+build-backend = "maturin"
+
+[project]
+name = "limen-torch"
+dynamic = ["version"]
+description = "PyTorch integration for the Limen-Neural Rust crates"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT OR Apache-2.0"
+license-files = ["LICENSE-MIT", "LICENSE-APACHE-2.0"]
+authors = [{ name = "Raul Cardenas Montoya", email = "montoyaraul34@gmail.com" }]
+keywords = ["snn", "neuromorphic", "pytorch", "spiking-neural-networks"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Rust",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Programming Language :: Python :: Implementation :: CPython",
+]
+
+[tool.maturin]
+python-source = "python"
+module-name = "limen_torch._core"
+features = ["extension-module"]
+strip = true
