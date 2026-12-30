@@ -1,0 +1,3 @@
+"""Type stub for the native `limen_torch._core` extension module."""
+
+def version(detailed: bool = False) -> str: ...
