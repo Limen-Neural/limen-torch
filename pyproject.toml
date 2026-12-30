@@ -25,6 +25,9 @@ classifiers = [
     "Programming Language :: Python :: Implementation :: CPython",
 ]
 
+[project.optional-dependencies]
+torch = ["numpy>=1.24", "torch>=2.0"]
+
 [tool.maturin]
 python-source = "python"
 module-name = "limen_torch._core"
