@@ -9,14 +9,14 @@ PyTorch integration for Limen-Neural Rust crates, with reproducible spiking neur
 | Component | Version |
 | --- | --- |
 | CPython | 3.10-3.15, GIL-enabled (`abi3-py310` stable-ABI wheel: one `cp310-abi3` wheel covers all; free-threaded 3.14t/3.15t builds need a separate wheel and are not covered) |
-| Rust | 1.88.0+ (edition 2024); dev and CI toolchain pinned to 1.101.0 in `rust-toolchain.toml` |
+| Rust | 1.99.0+ (edition 2024); dev and CI toolchain pinned to 1.101.0 in `rust-toolchain.toml` |
 | PyO3 | `=0.30.1` |
 | maturin | `1.17.3` (pinned in the `pyproject.toml` build-system requirement and in CI) |
 | CUDA | not required (CPU-only wheel) |
 
 ## Rust dependency pins
 
-- `pyo3 = "=0.30.1"` with `features = ["abi3-py310"]` in `Cargo.toml`. PyO3 is the only direct Rust dependency until the upstream crate bindings land; each binding issue pins its upstream crate (`neuromod`, `axon-encoder`) here as well.
+- `pyo3 = "=0.30.1"` with `features = ["abi3-py310"]`, `numpy = "=0.30.0"`, and `axon-encoder = "=0.6.0"` in `Cargo.toml`.
 - The `extension-module` Cargo feature is opt-in: plain Cargo defaults omit it, while maturin builds and `maturin develop` (`[tool.maturin] features = ["extension-module"]`) and the CI Clippy command enable it. It leaves libpython unlinked so the wheel resolves Python symbols from the host interpreter.
 - All transitive Rust crates are locked in `Cargo.lock`. CI and the commands below use `--locked`, so a dependency bump requires updating `Cargo.lock`.
 
@@ -73,6 +73,32 @@ PY
 # TypeError: 'str' object is not an instance of 'bool'
 ```
 
+## Latency encoding for PyTorch
+
+Install the wheel with its optional PyTorch dependencies (or install `torch>=2.0` and `numpy>=1.24` separately):
+
+```bash
+wheel=(dist/limen_torch-*.whl)
+python -m pip install "${wheel}[torch]"
+```
+
+`encode_latency` exposes `axon-encoder` 0.6.0's deterministic `LatencyEncoder`; no spike-generation logic is reimplemented in Python. It accepts a two-dimensional CPU tensor with shape `[batch, channels]` and returns float32 spikes with shape `[max_latency + 1, batch, channels]`, the time-major layout used by the batched LIF binding in LIM-1673. Each channel emits exactly one spike per presentation.
+
+```python
+import torch
+from limen_torch import encode_latency
+
+inputs = torch.tensor([[0.0, 0.25, 0.5, 1.0]])
+spikes = encode_latency(inputs, max_latency=4, input_range=(0.0, 1.0))
+assert spikes.shape == (4 + 1, 1, 4)
+```
+
+Input values are clamped to `input_range`. The lower bound fires at tick `max_latency`, the upper bound at tick `0`, and intermediate values are rounded to the nearest tick. Zero input therefore fires at the last tick rather than producing an all-zero trace. NaN also maps to the last tick; negative and positive infinity clamp to the lower and upper bounds. `max_latency=0` produces one tick with every channel spiking. No random seed is needed because this encoder is deterministic and stateless.
+
+The input must be a CPU tensor and have exactly two dimensions; invalid shapes, ranges, devices, and channel counts above 65,536 raise Python exceptions. Input is detached from autograd and converted to contiguous float32: contiguous float32 CPU input reaches NumPy without a copy, while other dtypes or layouts are copied during normalization. The output is freshly allocated in Rust and wrapped with `torch.from_numpy`; it does not alias the input, does not require gradients, and has no autograd history.
+
+Run `python examples/latency_encoder.py` from an installed wheel to produce and validate the LIF-ready tensor. LIM-1673 supplies the downstream LIF call separately.
+
 ## Development from the source tree
 
 ```bash
@@ -93,6 +119,7 @@ cargo clippy --locked --all-targets --features extension-module -- -D warnings
 - **Rust lint**: `cargo fmt --check` and `cargo clippy -D warnings` on the pinned toolchain.
 - **Release wheel build**: builds one release wheel with `--locked` and checks it has the expected `cp310-abi3` name before uploading it as a workflow artifact.
 - **Wheel smoke** (Python 3.10 and 3.15): downloads that same wheel artifact, installs it into a fresh venv under `$RUNNER_TEMP` outside the checkout, copies `tests/` to another temp directory, and runs the smoke tests there with no CUDA and no PyTorch installed.
+- **Encoder smoke** (Python 3.10): installs the same wheel with CPU PyTorch and NumPy, runs the direct-Rust fixture comparisons and PyTorch boundary tests, and executes the LIF-ready example outside the checkout.
 
 ## Package publication
 

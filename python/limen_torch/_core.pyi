@@ -1,3 +1,6 @@
 """Type stub for the native `limen_torch._core` extension module."""
 
 def version(detailed: bool = False) -> str: ...
+def encode_latency(
+    input: object, max_latency: int, input_range: tuple[float, float] = (0.0, 1.0)
+) -> object: ...
