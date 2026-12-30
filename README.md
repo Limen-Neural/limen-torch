@@ -34,12 +34,14 @@ This produces a wheel such as `dist/limen_torch-0.1.0-cp310-abi3-manylinux_2_34_
 ## Install and test in a fresh environment outside the source tree
 
 ```bash
-venv="/tmp/limen-torch-venv"
-rm -rf "$venv"
+set -euo pipefail
+workdir="$(mktemp -d)"
+venv="$workdir/limen-torch-venv"
 python -m venv "$venv"
 "$venv/bin/python" -m pip install dist/limen_torch-*.whl pytest
 
-smoke="$(mktemp -d)"
+smoke="$workdir/smoke"
+mkdir -p "$smoke"
 cp -R tests "$smoke/tests"
 (cd "$smoke" && LIMEN_TORCH_WHEEL_SMOKE=1 "$venv/bin/python" -m pytest -q tests)
 ```
@@ -49,13 +51,25 @@ cp -R tests "$smoke/tests"
 ## Import and call the native function
 
 ```bash
-venv="/tmp/limen-torch-venv"
+set -euo pipefail
+workdir="$(mktemp -d)"
+venv="$workdir/limen-torch-venv"
+python -m venv "$venv"
+"$venv/bin/python" -m pip install dist/limen_torch-*.whl
+
 "$venv/bin/python" -c 'import limen_torch; print(limen_torch.__version__); print(limen_torch.version(detailed=True))'
 # 0.1.0
 # limen_torch 0.1.0 (CPython abi3 >= 3.10, CPU-only, x86_64)
 
 # A malformed argument raises a Python exception.
-"$venv/bin/python" -c 'import limen_torch; limen_torch.version(detailed="not-a-bool")'
+"$venv/bin/python" - <<'PY'
+import limen_torch
+
+try:
+    limen_torch.version(detailed="not-a-bool")
+except TypeError as exc:
+    print(f"TypeError: {exc}")
+PY
 # TypeError: 'str' object is not an instance of 'bool'
 ```
 
