@@ -9,14 +9,15 @@ PyTorch integration for Limen-Neural Rust crates, with reproducible spiking neur
 | Component | Version |
 | --- | --- |
 | CPython | 3.10-3.15, GIL-enabled (`abi3-py310` stable-ABI wheel: one `cp310-abi3` wheel covers all; free-threaded 3.14t/3.15t builds need a separate wheel and are not covered) |
-| Rust | 1.88.0+ (edition 2024); dev and CI toolchain pinned to 1.101.0 in `rust-toolchain.toml` |
+| Rust | 1.99.0+ (edition 2024); dev and CI toolchain pinned to 1.101.0 in `rust-toolchain.toml` |
 | PyO3 | `=0.30.1` |
 | maturin | `1.17.3` (pinned in the `pyproject.toml` build-system requirement and in CI) |
 | CUDA | not required (CPU-only wheel) |
 
 ## Rust dependency pins
 
-- `pyo3 = "=0.30.1"` with `features = ["abi3-py310"]` in `Cargo.toml`. PyO3 is the only direct Rust dependency until the upstream crate bindings land; each binding issue pins its upstream crate (`neuromod`, `axon-encoder`) here as well.
+- `pyo3 = "=0.30.1"` with `features = ["abi3-py310"]` in `Cargo.toml`.
+- `cortex-hybrid = "=0.2.0"`, `neuromod = "=0.7.0"`, and `axon-encoder = "=0.6.0"` provide the frozen network and embedding encoder bindings.
 - The `extension-module` Cargo feature is opt-in: plain Cargo defaults omit it, while maturin builds and `maturin develop` (`[tool.maturin] features = ["extension-module"]`) and the CI Clippy command enable it. It leaves libpython unlinked so the wheel resolves Python symbols from the host interpreter.
 - All transitive Rust crates are locked in `Cargo.lock`. CI and the commands below use `--locked`, so a dependency bump requires updating `Cargo.lock`.
 
@@ -72,6 +73,12 @@ except TypeError as exc:
 PY
 # TypeError: 'str' object is not an instance of 'bool'
 ```
+
+## Reproduce the Rust ANN → SNN → ANN fixture
+
+The Python replay uses the [hybrid-fusion reference test](https://github.com/rmems/hybrid-fusion/blob/be62d9b1b890a30b581fe6eb6d5e08d4524f0453/smoke/cortex-neuromod/tests/ann_snn_ann_round_trip.rs) at revision `be62d9b1b890a30b581fe6eb6d5e08d4524f0453`. The exact dependency versions and encoder-version notes are recorded in `tests/fixtures/ann_snn_ann_round_trip.provenance.json`. There is no encoder version difference: both sides use `axon-encoder` 0.6.0 `EmbeddingRateEncoder`, whose membrane state persists across calls and whose input is not min-max normalized.
+
+`tests/test_ann_snn_ann_round_trip.py` compares the four-channel, five-tick stimuli, spike indices, spike-count readout, and final ANN output. Float comparisons use relative and absolute tolerances of `1e-6`; spike indices are exact. Assertions identify the first divergent tick. The reset/reseed test repeats the sequence and compares weights, thresholds, decay rates, eligibility traces, and R-STDP configuration before and after frozen execution.
 
 ## Development from the source tree
 
